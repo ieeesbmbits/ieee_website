@@ -1,7 +1,6 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { resolve } from 'path';
-import { exec } from 'child_process';
 import { faqsData, locationData } from './functions/api/data.js';
 
 function apiDevServerPlugin() {
@@ -68,35 +67,13 @@ function apiDevServerPlugin() {
           }
         }
 
-        if (url === '/api/send-email') {
-          if (req.method === 'POST') {
-            let bodyStr = '';
-            req.on('data', (chunk) => {
-              bodyStr += chunk.toString();
-            });
-            req.on('end', () => {
-              try {
-                const pyProc = exec('python api/send-email.py', { cwd: __dirname }, (error, stdout, stderr) => {
-                  if (error && !stdout) {
-                    console.error('Email API Error:', error, stderr);
-                    res.writeHead(500, corsHeaders);
-                    res.end(JSON.stringify({ success: false, error: stderr || error.message }));
-                  } else {
-                    res.writeHead(200, corsHeaders);
-                    res.end(stdout.trim() || JSON.stringify({ success: true, message: 'Email sent successfully!' }));
-                  }
-                });
-
-                pyProc.stdin.write(bodyStr);
-                pyProc.stdin.end();
-              } catch (err) {
-                console.error('Vite Python email dispatch failed:', err);
-                res.writeHead(500, corsHeaders);
-                res.end(JSON.stringify({ success: false, error: err.message }));
-              }
-            });
-            return;
-          }
+        if (url === '/api/send-email' && req.method === 'POST') {
+          res.writeHead(501, corsHeaders);
+          res.end(JSON.stringify({
+            success: false,
+            error: 'Email sending runs via Cloudflare Pages Functions (/api/send-email) in production.'
+          }));
+          return;
         }
 
         next();

@@ -230,10 +230,6 @@ function initModalOverlays() {
 }
 
 function initEmailFormHandler() {
-  if (typeof emailjs !== 'undefined' && emailjs.init) {
-    emailjs.init('0LbUjqGewEYtLvFkg');
-  }
-
   const joinForm = document.getElementById('joinForm') || document.getElementById('support-form');
   if (!joinForm) return;
 
@@ -305,8 +301,7 @@ function initEmailFormHandler() {
       message: message || 'Support request submitted via IEEE MBITS Join Portal.'
     };
 
-    // 1. Primary: Try sending email via python / backend API (/api/send-email)
-    let sentViaApi = false;
+    // Send email via Cloudflare Pages Function (/api/send-email -> Resend)
     try {
       const response = await fetch('/api/send-email', {
         method: 'POST',
@@ -316,76 +311,28 @@ function initEmailFormHandler() {
         body: JSON.stringify(payload)
       });
 
-      if (response.ok) {
-        const result = await response.json().catch(() => null);
-        if (result && result.success) {
-          showPopup(
-            `Thank you, ${fullName}! Your support request has been submitted successfully. A confirmation email and Membership Guide (PDF) have been sent to ${email}.`,
-            'success'
-          );
-          joinForm.reset();
-          resetButton();
-          sentViaApi = true;
-          return;
-        }
+      const result = await response.json().catch(() => null);
+
+      if (response.ok && result && result.success) {
+        showPopup(
+          result.message || `Thank you, ${fullName}! Your support request has been submitted successfully.`,
+          'success'
+        );
+        joinForm.reset();
+      } else {
+        console.error('API (/api/send-email) error:', result?.error || response.statusText);
+        showPopup(
+          'Unable to send your email right now. Please try again later or email us directly at ieeesbmbits@mbits.ac.in.',
+          'error'
+        );
       }
     } catch (apiErr) {
-      console.warn('API (/api/send-email) failed. Falling back to EmailJS:', apiErr);
-    }
-
-    if (sentViaApi) return;
-
-    // 2. Fallback: Direct client-side EmailJS forwarding
-    let queryContent = message || 'Joining IEEE MBITS';
-    if (dept || sem) {
-      const meta = [
-        dept ? `Dept: ${dept}` : '',
-        sem ? `Semester: ${sem}` : ''
-      ].filter(Boolean).join(' | ');
-      queryContent = `[${meta}] ${queryContent}`;
-    }
-
-    const templateParams = {
-      email: email,
-      user_name: fullName,
-      from_name: 'IEEE SB MBITS',
-      reply_to: 'ieeesbmbits@gmail.com',
-      user_query: queryContent,
-      department: dept,
-      semester: sem,
-      phone: phone,
-      admin_email: 'ieeesbmbits@mbits.ac.in',
-      to_email: `${email}, ieeesbmbits@mbits.ac.in, ieeesbmbits@gmail.com`
-    };
-
-    if (typeof emailjs !== 'undefined' && emailjs.send) {
-      emailjs
-        .send('service_1z9s12v', 'template_gfb2p3a', templateParams, '0LbUjqGewEYtLvFkg')
-        .then(function (res) {
-          console.log('EmailJS sent successfully:', res);
-          showPopup(
-            `Thank you, ${fullName}! Your submission has been received successfully. A confirmation email has been dispatched to ${email}.`,
-            'success'
-          );
-          joinForm.reset();
-        })
-        .catch(function (error) {
-          console.warn('EmailJS send failed:', error);
-          showPopup(
-            `Thank you, ${fullName}! Your support request has been registered. Our team will reach out to you at ${email} shortly.`,
-            'success'
-          );
-          joinForm.reset();
-        })
-        .finally(() => {
-          resetButton();
-        });
-    } else {
+      console.error('API (/api/send-email) request failed:', apiErr);
       showPopup(
-        `Thank you, ${fullName}! Your support request has been registered. Our team will contact you soon.`,
-        'success'
+        'Unable to reach the email service right now. Please try again later or email us directly at ieeesbmbits@mbits.ac.in.',
+        'error'
       );
-      joinForm.reset();
+    } finally {
       resetButton();
     }
   });
