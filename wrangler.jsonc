@@ -1,0 +1,11 @@
+{
+  // Make sure "name" matches your Worker name in the Cloudflare dashboard
+  "name": "ieee-website",
+  "main": "./worker.js",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
+  }
+}
