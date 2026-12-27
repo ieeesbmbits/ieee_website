@@ -1,7 +1,8 @@
 // Cloudflare Worker / Pages Function: /api/chat
-// Powered by Google Gemini API.
-// Uses Cloudflare environment secret:
+// Powered by Google Gemini API with optional Cloudflare D1 chat logging.
+// Uses Cloudflare environment bindings:
 //   - GEMINI_API_KEY (Secret - required)
+//   - DB (D1 Database binding - optional; logs all chats when bound)
 
 const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
 const MAX_MESSAGE_LENGTH = 1500;
@@ -136,6 +137,33 @@ function buildGeminiContents(history, latestMessage) {
   return contents;
 }
 
+function normalizeSessionId(value) {
+  if (typeof value === 'string') {
+    const cleaned = value.trim().slice(0, 128);
+    if (cleaned) return cleaned;
+  }
+  return typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID()
+    : `session-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+async function saveChatTurn(db, { sessionId, userMessage, modelReply, model, pageUrl }) {
+  if (!db || typeof db.prepare !== 'function') return;
+
+  try {
+    const stmt = db.prepare(
+      'INSERT INTO chat_messages (session_id, role, message, model, page_url) VALUES (?, ?, ?, ?, ?)'
+    );
+
+    await db.batch([
+      stmt.bind(sessionId, 'user', userMessage, model, pageUrl),
+      stmt.bind(sessionId, 'model', modelReply, model, pageUrl)
+    ]);
+  } catch (err) {
+    console.error('D1 chat log write failed:', err);
+  }
+}
+
 export async function onRequestOptions() {
   return new Response(null, {
     status: 204,
@@ -169,6 +197,8 @@ export async function onRequestPost(context) {
     }
 
     const message = rawMessage.slice(0, MAX_MESSAGE_LENGTH);
+    const sessionId = normalizeSessionId(body.sessionId);
+    const pageUrl = typeof body.pageUrl === 'string' ? body.pageUrl.trim().slice(0, 256) : null;
     const model = DEFAULT_MODEL;
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
 
@@ -220,7 +250,23 @@ export async function onRequestPost(context) {
       );
     }
 
-    return jsonResponse({ success: true, reply }, 200);
+    if (env.DB) {
+      const logPromise = saveChatTurn(env.DB, {
+        sessionId,
+        userMessage: message,
+        modelReply: reply,
+        model,
+        pageUrl
+      });
+
+      if (context.ctx && typeof context.ctx.waitUntil === 'function') {
+        context.ctx.waitUntil(logPromise);
+      } else {
+        await logPromise;
+      }
+    }
+
+    return jsonResponse({ success: true, reply, sessionId }, 200);
   } catch (err) {
     console.error('Chat API handler error:', err);
     return jsonResponse(

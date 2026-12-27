@@ -3,6 +3,22 @@ import { createChatbotButton } from './ChatbotButton.js';
 import { createChatbotWindow } from './ChatbotWindow.js';
 
 const WINDOW_ID = 'ieee-chatbot-window';
+const SESSION_STORAGE_KEY = 'ieee_chatbot_session_id';
+
+function getOrCreateSessionId() {
+  try {
+    const existing = window.sessionStorage.getItem(SESSION_STORAGE_KEY);
+    if (existing) return existing;
+    const generated =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `session-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    window.sessionStorage.setItem(SESSION_STORAGE_KEY, generated);
+    return generated;
+  } catch {
+    return `session-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  }
+}
 
 /**
  * Frontend chatbot configuration.
@@ -26,6 +42,7 @@ export function initChatbot(config = {}) {
 
   const options = { ...CHATBOT_CONFIG, ...config };
   const history = [];
+  let sessionId = getOrCreateSessionId();
   let isOpen = false;
   let isSending = false;
 
@@ -54,7 +71,9 @@ export function initChatbot(config = {}) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           message: text,
-          history
+          history,
+          sessionId,
+          pageUrl: window.location.pathname
         })
       });
 
@@ -66,6 +85,10 @@ export function initChatbot(config = {}) {
           'Sorry, I could not reach the assistant right now. Please try again shortly.';
         chatbotWindow.addMessage('bot', errorText, { isError: true });
         return;
+      }
+
+      if (data.sessionId && typeof data.sessionId === 'string') {
+        sessionId = data.sessionId;
       }
 
       chatbotWindow.addMessage('bot', data.reply);

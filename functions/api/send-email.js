@@ -1,9 +1,10 @@
 // Cloudflare Pages Function: /api/send-email
 // Handles email submissions using Resend API
-// Uses Cloudflare environment variables:
+// Uses Cloudflare environment variables/bindings:
 //   - RESEND_API_KEY (Secret)
 //   - RESEND_FROM_EMAIL (e.g. noreply@yourdomain.com)
 //   - TO_EMAILS (comma-separated admin recipient emails)
+//   - JOIN_DB (D1 Database binding - optional; stores all join form submissions when bound)
 
 function escapeHtml(value) {
   return String(value ?? '')
@@ -45,6 +46,32 @@ async function sendResendEmail(apiKey, payload) {
 
   const body = await res.json().catch(() => null);
   return { ok: res.ok, status: res.status, body };
+}
+
+async function saveJoinRequest(db, { fullName, phone, email, department, semester, message, adminEmailSent, userEmailSent }) {
+  if (!db || typeof db.prepare !== 'function') return false;
+
+  try {
+    await db
+      .prepare(
+        'INSERT INTO join_requests (full_name, phone, email, department, semester, message, admin_email_sent, user_email_sent) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+      )
+      .bind(
+        String(fullName ?? '').trim(),
+        String(phone ?? '').trim(),
+        String(email ?? '').trim(),
+        String(department ?? 'N/A').trim(),
+        String(semester ?? 'N/A').trim(),
+        String(message ?? '').trim(),
+        adminEmailSent ? 1 : 0,
+        userEmailSent ? 1 : 0
+      )
+      .run();
+    return true;
+  } catch (err) {
+    console.error('D1 join_requests write failed:', err);
+    return false;
+  }
 }
 
 export async function onRequestOptions() {
@@ -154,6 +181,16 @@ export async function onRequestPost(context) {
       ]);
 
       if (!adminRes.ok && !userRes.ok) {
+        const savedToDb = await saveJoinRequest(env.JOIN_DB, {
+          fullName,
+          phone,
+          email,
+          department: department || 'N/A',
+          semester: semester || 'N/A',
+          message: userMessage,
+          adminEmailSent: false,
+          userEmailSent: false
+        });
         const errDetail =
           adminRes.body?.message ||
           userRes.body?.message ||
@@ -163,6 +200,7 @@ export async function onRequestPost(context) {
           JSON.stringify({
             success: false,
             provider: 'resend',
+            savedToDb,
             error: `Resend failed: ${errDetail}`
           }),
           { status: adminRes.status >= 400 ? adminRes.status : 500, headers: corsHeaders }
@@ -176,6 +214,17 @@ export async function onRequestPost(context) {
         console.error('Resend user confirmation failed:', userRes.status, userRes.body);
       }
 
+      const savedToDb = await saveJoinRequest(env.JOIN_DB, {
+        fullName,
+        phone,
+        email,
+        department: department || 'N/A',
+        semester: semester || 'N/A',
+        message: userMessage,
+        adminEmailSent: adminRes.ok,
+        userEmailSent: userRes.ok
+      });
+
       const recipientList = adminEmails.join(', ');
       const successMsg = userRes.ok
         ? `Thank you, ${fullName}! Your support request has been submitted and a confirmation email has been sent to ${email}.`
@@ -187,17 +236,29 @@ export async function onRequestPost(context) {
           provider: 'resend',
           message: successMsg,
           adminSent: adminRes.ok,
-          userSent: userRes.ok
+          userSent: userRes.ok,
+          savedToDb
         }),
         { status: 200, headers: corsHeaders }
       );
     }
 
     if (!env.RESEND_API_KEY) {
+      const savedToDb = await saveJoinRequest(env.JOIN_DB, {
+        fullName,
+        phone,
+        email,
+        department: department || 'N/A',
+        semester: semester || 'N/A',
+        message: userMessage,
+        adminEmailSent: false,
+        userEmailSent: false
+      });
       return new Response(
         JSON.stringify({
           success: false,
           provider: 'resend',
+          savedToDb,
           error: 'Email service is not configured (missing RESEND_API_KEY).'
         }),
         { status: 500, headers: corsHeaders }

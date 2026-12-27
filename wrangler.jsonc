@@ -1,11 +1,37 @@
 {
-  // Make sure "name" matches your Worker name in the Cloudflare dashboard
-  "name": "ieee-website",
-  "main": "./worker.js",
-  "compatibility_date": "2026-12-01",
-  "assets": {
-    "directory": "./dist",
-    "binding": "ASSETS",
-    "run_worker_first": ["/api/*"]
-  }
+	// Make sure "name" matches your Worker name in the Cloudflare dashboard
+	"name": "ieee-website",
+	"main": "./worker.js",
+	"compatibility_date": "2026-12-01",
+	"assets": {
+		"directory": "./dist",
+		"binding": "ASSETS",
+		"run_worker_first": [
+			"/api/*"
+		]
+	},
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "ieee-chatbot-db",
+			"database_id": "5f6dbd13-9949-446e-ae38-45c4f23b7158"
+		},
+		{
+			"binding": "ieee_chatbot_db",
+			"database_name": "ieee-chatbot-db",
+			"database_id": "5f6dbd13-9949-446e-ae38-45c4f23b7158",
+			"remote": true
+		},
+		{
+			"binding": "JOIN_DB",
+			"database_name": "ieee-join-requests-db",
+			"database_id": "27bd1a79-a892-4bf5-a625-855b2a2a2b35"
+		},
+		{
+			"binding": "ieee_join_requests_db",
+			"database_name": "ieee-join-requests-db",
+			"database_id": "27bd1a79-a892-4bf5-a625-855b2a2a2b35",
+			"remote": true
+		}
+	]
 }
