@@ -76,6 +76,15 @@ function apiDevServerPlugin() {
           return;
         }
 
+        if (url === '/api/chat' && req.method === 'POST') {
+          res.writeHead(501, corsHeaders);
+          res.end(JSON.stringify({
+            success: false,
+            error: 'Chatbot runs via Cloudflare Workers (/api/chat) with the GEMINI_API_KEY secret.'
+          }));
+          return;
+        }
+
         next();
       });
     }

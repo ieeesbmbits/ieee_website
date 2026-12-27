@@ -18,6 +18,10 @@ import {
   onRequestOptions as siteContentOptions,
   onRequestGet as siteContentGet
 } from './functions/api/site-content.js';
+import {
+  onRequestOptions as chatOptions,
+  onRequestPost as chatPost
+} from './functions/api/chat.js';
 
 export default {
   async fetch(request, env, ctx) {
@@ -51,6 +55,18 @@ export default {
     if (pathname === '/api/site-content') {
       if (method === 'OPTIONS') return siteContentOptions(context);
       if (method === 'GET') return siteContentGet(context);
+    }
+
+    if (pathname === '/api/chat') {
+      if (method === 'OPTIONS') return chatOptions(context);
+      if (method === 'POST') return chatPost(context);
+      return new Response(
+        JSON.stringify({ success: false, error: 'Method not allowed' }),
+        {
+          status: 405,
+          headers: { 'Content-Type': 'application/json; charset=utf-8' }
+        }
+      );
     }
 
     return env.ASSETS.fetch(request);

@@ -1,5 +1,6 @@
 // IEEE GDVIBES Main Application & Animation Script
 import Lenis from 'lenis';
+import { initChatbot } from './components/chatbot.js';
 
 let lenisInstance = null;
 
@@ -53,6 +54,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initSocietyFlipCards();
   initFaqAccordion();
   initSiteContentData();
+  initChatbot();
 });
 
 // Automatic card flipping (every 2 seconds) for Student Branch Chapters section
