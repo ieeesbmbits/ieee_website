@@ -3,7 +3,7 @@
 // Uses Cloudflare environment secret:
 //   - GEMINI_API_KEY (Secret - required)
 
-const DEFAULT_MODEL = 'gemini-2.5-flash-lite';
+const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
 const MAX_MESSAGE_LENGTH = 1500;
 const MAX_HISTORY_TURNS = 10;
 
@@ -195,7 +195,7 @@ export async function onRequestPost(context) {
 
     if (!geminiRes.ok) {
       const detail = data?.error?.message || `Gemini API returned status ${geminiRes.status}.`;
-      console.error('Gemini API error:', geminiRes.status, detail);
+      console.error('Gemini API error:', model, geminiRes.status, detail);
       return jsonResponse(
         {
           success: false,
